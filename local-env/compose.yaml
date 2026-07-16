@@ -6,9 +6,9 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: account
     ports:
-    - "5432:5432"
+      - "5432:5432"
     volumes:
-      - postgres_data:/var/liЬ/postgresql/data
+      - postgres_account_data:/var/liЬ/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -18,7 +18,7 @@ services:
       - app-network
 
 volumes:
-  postgres_data:
+  postgres_account_data:
 
 networks:
   app-network:

@@ -13,7 +13,7 @@ GOFILES ?= $(shell find . -name "*.go" -type f -not -path "./vendor" -not -path 
 
 build:
 	@echo "Building $(APP_NAME)..."
-	@mkdir - bin
+	@mkdir -p bin
 	go build $(LDFLAGS) -o $(BINARY_NAME) $(MAIN_PATH)
 
 run: clean build
