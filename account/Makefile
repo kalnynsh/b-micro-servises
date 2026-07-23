@@ -76,6 +76,9 @@ docs:
 	@echo "Generating documentation..."
 	godoc -http=:6060
 
+swagger_docs:
+	swag init -g cmd/main.go
+
 help:
 	@echo "Available targets:"
 	@echo "  build          - Build the application"
@@ -92,6 +95,7 @@ help:
 	@echo "  install        - Install the application"
 	@echo "  docs           - Generate documentation"
 	@echo "  help           - Show this help"
+	@echo "  swagger_docs   - Generate swagger docs"
 
 dev: fmt lint test build
 
