@@ -35,11 +35,11 @@ func loadEnv() (*Config, error) {
 func Load() (*Config, error) {
 	cfg := &Config{
 		ServiceName: "account",
-		AppEnv: "dev",
-		Host: "localhost",
-		LogLevel: "debug",
-		DbDsn: "postgres://postgres:postgres@localhost:5432/account?sslmode=disable",
+		AppEnv:      "dev",
+		Host:        "localhost",
+		LogLevel:    "debug",
+		DbDsn:       "postgres://postgres:postgres@localhost:5432/account?sslmode=disable",
 	}
-	
+
 	return cfg, nil
 }

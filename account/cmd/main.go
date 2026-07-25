@@ -1,15 +1,17 @@
 package main
 
 import (
-	"log"
-
 	"account/internal/config"
 	"account/internal/logger"
 	"account/internal/repository"
+	"fmt"
+	"log"
+	"net"
 
-	"github.com/gin-gonic/gin"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/health"
+	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/reflection"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -39,28 +41,27 @@ func main() {
 	repo := repository.NewRepository(db, &logger)
 	_ = repo
 
-
-	router := gin.Default()
-	err = router.SetTrustedProxies([]string{"127.0.0.1"})
+	// Start gRPC-server using contracts
+	listenAddress := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
+	netListen, err := net.Listen("tcp", listenAddress)
 
 	if err != nil {
-		logger.Error().Msgf("Failed to set trusted proxies: %v", err)
+		logger.Error().Msgf("Failed to listen on %s: %v", listenAddress)
+	}
+
+	grpcServer := grpc.NewServer()
+
+	// Registration health-service and reflection for debugging
+	healthServer := health.NewServer()
+	grpc_health_v1.RegisterHealthServer(grpcServer, healthServer)
+	reflection.Register(grpcServer)
+
+	logger.Info().Msgf("gRPC server listening on %s", listenAddress)
+
+	if err := grpcServer.Serve(netListen); err != nil {
+		logger.Error().Msgf("Failed to serve gRPC: %v", err)
 		return
 	}
 
-	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-	router.GET("/ping", PingExample)
-	router.Run(":8080")
-
 	logger.Info().Msg("service account starting up")
-}
-
-// PingExample godoc
-// @Summery Проверка доступности сервиса
-// @Descriptin Возвращает pong
-// @Tags health
-// @Success 200 {string} string "pong"
-// @Router /ping [get]
-func PingExample(c *gin.Context) {
-	c.String(200, "pong")
 }
