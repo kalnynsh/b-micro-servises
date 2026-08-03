@@ -24,7 +24,7 @@ func PbToUser(userpb *accountpb.User) model.User {
 
 func UserToPb(user model.User) *accountpb.User {
 	return &accountpb.User{
-		id:         user.ID,
+		Id:         user.ID,
 		Login:      user.Login,
 		Email:      user.Email,
 		Phone:      user.Phone,
@@ -37,11 +37,11 @@ func UserToPb(user model.User) *accountpb.User {
 	}
 }
 
-func UsersToPbs(users []*model.User) []*accountpb.User {
+func UsersToPbs(users []model.User) []*accountpb.User {
 	pbs := make([]*accountpb.User, len(users))
 
 	for i, user := range users {
-		pbs[i] = UserToPb(*user)
+		pbs[i] = UserToPb(user)
 	}
 
 	return pbs
