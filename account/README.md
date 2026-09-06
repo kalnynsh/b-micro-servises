@@ -1,69 +1,59 @@
 # Account Service
 
-Микросервис для управления аккаунтами пользователей с поддержкой gRPC и Kafka.
+Microservice for managing user`s accounts with support gRPC and Kafka.
 
-## Быстрый старт
+## Quick start
 
-### Предварительные требования
+### Requirements
 
-- Go 1.24.5+
+- Go 1.25+
 - PostgreSQL
 - Apache Kafka
 
-### Установка зависимостей
+### Install dependencies
 
 ```bash
 make deps
 ```
 
-### Настройка окружения
+### Environment
 
-Создайте файл `.env` в корне проекта:
+Copy existing .env.example into .env in root of project:
 
 ```bash
 cp .env.example .env
 ```
 
-### Запуск
+### Run
 
-#### Локальная разработка
+#### Local development
 
 ```bash
-# Сборка и запуск
 make run
 
-# Или только запуск (если уже собран)
 make run-only
 ```
 
 #### Docker
 
 ```bash
-# Сборка образа
 docker build -t account-service .
 
-# Запуск контейнера
 docker run -p 50051:50051 --env-file .env account-service
 ```
 
-### Полезные команды
+### Developer cli commands
 
 ```bash
-# Форматирование кода
 make fmt
 
-# Линтинг
 make lint
 
-# Тесты
 make test
 
-# Тесты с покрытием
 make test-coverage
 
-# Очистка артефактов сборки
 make clean
 
-# Показать все доступные команды
 make help
 ```
