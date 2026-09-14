@@ -1,13 +1,13 @@
 package repository
 
 import (
-	"auth/internal/model"
-	"auth/internal/repository/mapper"
-	repositoryModel "auth/internal/repository/model"
 	"context"
 	"errors"
 	"fmt"
 	"time"
+	"auth/internal/model"
+	"auth/internal/repository/mapper"
+	repositoryModel "auth/internal/repository/model"
 
 	"github.com/rs/zerolog"
 	"gorm.io/gorm"

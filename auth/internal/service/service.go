@@ -13,11 +13,10 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/rs/zerolog"
 	"golang.org/x/crypto/bcrypt"
-	"golang.org/x/oauth2/jwt"
 )
 
 type AuthService struct {
-	repo   repository.Repository
+	repo   *repository.Repository
 	cfg    *config.Config
 	logger *zerolog.Logger
 }
@@ -33,7 +32,7 @@ type Repository interface {
 }
 
 func New(
-	repo repository.Repository,
+	repo *repository.Repository,
 	cfg *config.Config,
 	logger *zerolog.Logger,
 ) *AuthService {
