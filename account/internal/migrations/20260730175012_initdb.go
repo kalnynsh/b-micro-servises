@@ -13,6 +13,12 @@ func init() {
 		upCreateUsersTable,
 		downCreateUsersTable,
 	)
+
+	goose.AddNamedMigrationContext(
+		"202610031791039697_add_users_login_index.go",
+		upAddUsersLoginIndex,
+		downAddUsersLoginIndex,
+	)
 }
 
 func upCreateUsersTable(ctx context.Context, tx *sql.Tx) error {

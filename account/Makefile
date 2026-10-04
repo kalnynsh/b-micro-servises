@@ -7,7 +7,7 @@ BUILD_TIME ?= $(shell date -u '+%Y-%m-%d_%H:%M:%S')
 LDFLAGS ?= -ldflags "-X main.Version=$(VERSION) -X main.BuildTime=$(BUILD_TIME)"
 
 # Go files to format and lint
-GOFILES ?= $(shell find . -name "*.go" -type f -not -path "./vendor" -not -path "./.git/*")
+GO_FILES ?= $(shell find . -name "*.go" -type f -not -path "./vendor" -not -path "./.git/*")
 
 .DEFAULT_GOAL := build
 
@@ -36,9 +36,9 @@ deps-update:
 
 fmt:
 	@echo "Formatting code..."
-	gofmt -s -w $(GOFILES)
-	gofumpt -l -w -s $(GOFILES) 
-	goimports -l -w $(GOFILES)
+	gofmt -s -w $(GO_FILES)
+	gofumpt -l -w -s $(GO_FILES) 
+	goimports -l -w $(GO_FILES)
 
 lint:
 	@echo "Running linter..."
