@@ -17,6 +17,8 @@ func PbToUser(userpb *accountpb.User) model.User {
 		LastName:   userpb.LastName,
 		MiddleName: userpb.MiddleName,
 		Age:        userpb.Age,
+		Balance:    userpb.Balance,
+		IsDeleted:  userpb.IsDeleted,
 		CreatedAt:  userpb.CreatedAt.AsTime(),
 		UpdatedAt:  userpb.UpdatedAt.AsTime(),
 	}
@@ -32,6 +34,8 @@ func UserToPb(user model.User) *accountpb.User {
 		LastName:   user.LastName,
 		MiddleName: user.MiddleName,
 		Age:        user.Age,
+		Balance:    user.Balance,
+		IsDeleted:  user.IsDeleted,
 		CreatedAt:  timestamppb.New(user.CreatedAt),
 		UpdatedAt:  timestamppb.New(user.UpdatedAt),
 	}
@@ -66,6 +70,7 @@ func PbToUserCreate(accountpbUser *accountpb.CreateUser) model.CreateUser {
 		LastName:   accountpbUser.LastName,
 		MiddleName: accountpbUser.MiddleName,
 		Age:        accountpbUser.Age,
+		Balance:    float32(accountpbUser.Balance),
 	}
 }
 
@@ -77,5 +82,6 @@ func PbToUserUpdate(accountpbUser *accountpb.User) model.UpdateUser {
 		LastName:   accountpbUser.LastName,
 		MiddleName: accountpbUser.MiddleName,
 		Age:        accountpbUser.Age,
+		Balance:    float32(accountpbUser.Balance),
 	}
 }
