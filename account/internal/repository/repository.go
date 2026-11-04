@@ -256,7 +256,7 @@ func (r *Repository) TransferBalance(
 
 		result = tx.Model(&repoModel.User{}).
 			Where("id = ? AND is_deleted = ?", fromUserID, false).
-			Update("balance", toUser.Balance-amount)
+			Update("balance", fromUser.Balance-amount)
 
 		if result.Error != nil {
 			return fmt.Errorf("failed to deduct from sender balance: %w", result.Error)
