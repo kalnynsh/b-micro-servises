@@ -19,6 +19,11 @@ const (
 	TransactionTypeTransfer TransactionType = "transfer"
 )
 
+type TransactionDetails struct {
+	Transaction Transaction
+	Entries     []TransactionEntry
+}
+
 type Transaction struct {
 	ID        uint64
 	UserID    uint64
@@ -27,6 +32,16 @@ type Transaction struct {
 	Type      TransactionType
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type TransactionEntry struct {
+	ID            uint64
+	TransactionID uint64
+	AccountID     uint64
+	Direction     TransactionEntryDirection
+	Amount        float64
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type UpdateTransaction struct {
@@ -40,26 +55,11 @@ const (
 	TransactionEntryDirectionCredit TransactionEntryDirection = "CREDIT"
 )
 
-type TransactionEntry struct {
-	ID            uint64
-	TransactionID uint64
-	AccountID     uint64
-	Direction     TransactionEntryDirection
-	Amount        float64
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-}
-
 type CreateTransactionEntry struct {
 	TransactionID uint64
 	AccountID     uint64
 	Direction     TransactionEntryDirection
 	Amount        float64
-}
-
-type TransactionDetails struct {
-	Transaction Transaction
-	Entries     []TransactionEntry
 }
 
 type GetTransactionsParams struct {

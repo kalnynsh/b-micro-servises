@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"transaction/internal/mapper"
+	"transaction/internal/repository/mapper"
 	"transaction/internal/model"
 	repoModel "transaction/internal/repository/model"
 
@@ -112,11 +112,10 @@ func (r *Repository) GetTransactionDetails(
 
 	return model.TransactionDetails{
 		Transaction: mapper.RepoTransactionToTransaction(transaction),
-		Entries:     mapper.RepoTransactionEntriesTransactionEntries(entries),
+		Entries:     mapper.RepoTransactionEntriesToTransactionEntries(entries),
 	}, nil
 }
 
-// TODO:
 func (r *Repository) Deposit(
 	ctx context.Context,
 	params model.DepositParams,
@@ -132,10 +131,10 @@ func (r *Repository) Deposit(
 				Type:   model.TransactionTypeDeposit,
 			}
 
-			transactionRepo := mapper.TransactionToRepoTransaction(transaction)
+			repoTransaction := mapper.TransactionToRepoTransaction(transaction)
 
 			result := tx.Clause(clause.OnConflict{UpdateAll: true}).
-				Create(&transactionRepo)
+				Create(&repoTransaction)
 
 			if result.Error != nil {
 				r.logger.Err(result.Error).
@@ -145,7 +144,7 @@ func (r *Repository) Deposit(
 			}
 
 			entry := model.TransactionEntry{
-				TransactionID: transactionRepo.ID,
+				TransactionID: repoTransaction.ID,
 				AccountID:     params.UserID,
 				Direction:     model.TransactionEntryDirectionDebit,
 				Amount:        params.Amount,
@@ -163,10 +162,10 @@ func (r *Repository) Deposit(
 				return fmt.Errorf("failed to create deposit's transaction entry: %w", result.Error)
 			}
 
-			transactionRepo.Status = string(model.TransactionStatusPending)
+			repoTransaction.Status = string(model.TransactionStatusPending)
 
 			result = model.TransactionDetails{
-				Transaction: mapper.RepoTransactionToTransaction(transactionRepo),
+				Transaction: mapper.RepoTransactionToTransaction(repoTransaction),
 				Entries: []model.TransactionEntry{
 					mapper.RepoTransactionEntryToTransactionEntry(entryRepo),
 				},
@@ -182,7 +181,6 @@ func (r *Repository) Deposit(
 	return result, nil
 }
 
-// TODO:
 func (r *Repository) Withdraw(
 	ctx context.Context,
 	params model.WithdrawParams,
@@ -198,10 +196,10 @@ func (r *Repository) Withdraw(
 				Type:   model.TransactionTypeWithdraw,
 			}
 
-			transactionRepo := mapper.TransactionToRepoTransaction(transaction)
+			repoTransaction := mapper.TransactionToRepoTransaction(transaction)
 
 			result := tx.Clause(clause.OnConflict{UpdateAll: true}).
-				Create(&transactionRepo)
+				Create(&repoTransaction)
 
 			if result.Error != nil {
 				r.logger.
@@ -212,7 +210,7 @@ func (r *Repository) Withdraw(
 			}
 
 			entry := model.TransactionEntry{
-				TransactionID: transactionRepo.ID,
+				TransactionID: repoTransaction.ID,
 				AccountID:     params.AccountID,
 				Direction:     model.TransactionEntryDirectionCredit,
 				Amount:        params.Amount,
@@ -231,12 +229,12 @@ func (r *Repository) Withdraw(
 				return fmt.Errorf("failed to create withdraw's transaction entry: %w", result.Error)
 			}
 
-			transactionRepo.Status = string(model.TransactionStatusPending)
+			repoTransaction.Status = string(model.TransactionStatusPending)
 
 			result = model.TransactionDetails{
-				Transaction: mapper.RepoTransactionEntryToTransactionEntry(transactionRepo),
+				Transaction: mapper.RepoTransactionToTransaction(repoTransaction),
 				Entries: []model.TransactionEntry{
-					mapper.TransactionEntry{mapper.RepoTransactionEntryToTransactionEntry(entryRepo)},
+					mapper.RepoTransactionEntryToTransactionEntry(entryRepo),
 				},
 			}
 
@@ -250,12 +248,11 @@ func (r *Repository) Withdraw(
 	return result, nil
 }
 
-// TODO:
 func (r *Repository) Transfer(
 	ctx context.Context,
 	params model.TransferParams,
 ) (model.TransactionDetails, error) {
-	var result model.TransactionDetails
+	var transactionDetails model.TransactionDetails
 
 	err := r.db.
 		WithContext(ctx).
@@ -267,39 +264,41 @@ func (r *Repository) Transfer(
 				Type:   model.TransactionTypeTransfer,
 			}
 
-			transactionRepo := mapper.TransactionToRepoTransaction(transaction)
+			repoTransaction := mapper.TransactionToRepoTransaction(transaction)
 
-			resultCreate := tx.Clause(clause.OnConflict{UpdateAll: true}).
-				Create(&transactionRepo)
+			resultCreate := tx.
+				Clause(clause.OnConflict{UpdateAll: true}).
+				Create(&repoTransaction)
 
 			if resultCreate.Error != nil {
-				r.logger.Err(result.Error).
+				r.logger.Err(resultCreate.Error).
 					Msg("failed to create transfer's transaction")
 
 				return fmt.Errorf("failed to create transfer's transaction: %w", resultCreate.Error)
 			}
 
 			creditEntry := model.TransactionEntry{
-				TransactionID: transactionRepo.ID,
-				AccountID:     params.UserID,
+				TransactionID: repoTransaction.ID,
+				AccountID:     repoTransaction.UserID,
 				Direction:     model.TransactionEntryDirectionCredit,
 				Amount:        params.Amount,
 			}
 
 			creditEntryRepo := mapper.TransactionEntryToRepoTransactionEntry(creditEntry)
-
-			resultCreate = tx.Clause(clause.OnConflict{UpdateAll: true}).
+				
+			resultCreateCreditEntry := tx.
+				Clause(clause.OnConflict{UpdateAll: true}).
 				Create(&creditEntryRepo)
 
-			if resultCreate.Error != nil {
-				r.logger.Err(result.Error).
+			if resultCreateCreditEntry.Error != nil {
+				r.logger.Err(resultCreateCreditEntry.Error).
 					Msg("failed to create transfer's credit entry")
 
-				return fmt.Errorf("failed to create transfer's credit entry: %w", resultCreate.Error)
+				return fmt.Errorf("failed to create transfer's credit entry: %w", resultCreateCreditEntry.Error)
 			}
 
 			debitEntry := model.TransactionEntry{
-				TransactionID: transactionRepo.ID,
+				TransactionID: repoTransaction.ID,
 				AccountID:     params.Recipient,
 				Direction:     model.TransactionEntryDirectionDebit,
 				Amount:        params.Amount,
@@ -307,20 +306,21 @@ func (r *Repository) Transfer(
 
 			debitEntryRepo := mapper.TransactionEntryToRepoTransactionEntry(debitEntry)
 
-			resultCreate = tx.Clause(clause.OnConflict{UpdateAll: true}).
+			resultCreateDebitEntry := tx.
+				Clause(clause.OnConflict{UpdateAll: true}).
 				Create(&debitEntryRepo)
 
-			if resultCreate.Error != nil {
-				r.logger.Err(result.Error).
+			if resultCreateDebitEntry.Error != nil {
+				r.logger.Err(resultCreateDebitEntry.Error).
 					Msg("failed to create transfer's debit entry")
 
-				return fmt.Errorf("failed to create transfer's debit entry: %w", resultCreate.Error)
+				return fmt.Errorf("failed to create transfer's debit entry: %w", resultCreateDebitEntry.Error)
 			}
 
-			transactionRepo.Status = string(model.TransactionStatusPending)
+			repoTransaction.Status = string(model.TransactionStatusPending)
 
-			result = model.TransactionDetails{
-				Transaction: mapper.RepoTransactionToTransaction(transactionRepo),
+			transactionDetails = model.TransactionDetails{
+				Transaction: mapper.RepoTransactionToTransaction(repoTransaction),
 				Entries: []model.TransactionEntry{
 					mapper.RepoTransactionEntryToTransactionEntry(creditEntryRepo),
 					mapper.RepoTransactionEntryToTransactionEntry(debitEntryRepo),
@@ -334,7 +334,7 @@ func (r *Repository) Transfer(
 		return model.TransactionDetails{}, err
 	}
 
-	return result, nil
+	return transactionDetails, nil
 }
 
 func (r *Repository) UpdateTransactionStatus(
