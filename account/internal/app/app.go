@@ -1,15 +1,17 @@
 package app
 
 import (
-	"account/internal/config"
-	_ "account/internal/migrations"
-	"account/internal/repository"
-	"account/internal/server"
-	"account/internal/service"
 	"context"
 	"database/sql"
 	"fmt"
 	"net"
+
+	"account/internal/config"
+	"account/internal/kafka"
+	_ "account/internal/migrations"
+	"account/internal/repository"
+	"account/internal/server"
+	"account/internal/service"
 
 	accountpb "github.com/kalnynsh/ms_contracts/account/go"
 	_ "github.com/lib/pq"
@@ -30,6 +32,8 @@ type App struct {
 	accountService    *service.AccountService
 	accountServer     *server.Server
 	grpcServer        *grpc.Server
+
+	kafkaClient *kafka.Kafka
 }
 
 func New(logger *zerolog.Logger, cfg *config.Config) *App {
@@ -125,10 +129,45 @@ func (a *App) getAccountService(ctx context.Context) (*service.AccountService, e
 			return nil, fmt.Errorf("failed to get repository: %w", err)
 		}
 
-		a.accountService = service.New(repo, a.logger)
+		kafkaClient, err := a.getKafkaClient(ctx)
+
+		if err != nil {
+			return nil, fmt.Errorf("failed to get kafka client: %w", err)
+		}
+
+		a.accountService = service.New(repo, kafkaClient, a.logger)
+
+		a.kafkaClient.
+			Subscribe(
+				ctx,
+				a.cfg.KafkaTransactionTopic,
+				a.accountService.HandleTransaction,
+			)
+
+		a.logger.Info().Msg("kafka client attached to transaction service")
 	}
 
 	return a.accountService, nil
+}
+
+func (a *App) getKafkaClient(ctx context.Context) (*kafka.Kafka, error) {
+	if a.kafkaClient == nil {
+		producerConfig := kafka.DefaultProducerConfig(a.cfg.KafkaBrokers)
+		producer := kafka.NewProducer(producerConfig, a.logger)
+
+		kafkaClient := kafka.New(
+			producer,
+			a.cfg.KafkaBrokers,
+			a.cfg.KafkaGroupID,
+			a.logger,
+		)
+
+		a.kafkaClient = kafkaClient
+
+		a.logger.Info().Msg("kafka client created")
+	}
+
+	return a.kafkaClient, nil
 }
 
 func (a *App) getAccountServer(ctx context.Context) (*server.Server, error) {
@@ -153,8 +192,20 @@ func getGRPCServer(srv *server.Server) *grpc.Server {
 }
 
 func (a *App) Close() error {
+	var errs []error
+
 	if a.grpcServer != nil {
 		a.grpcServer.GracefulStop()
+	}
+
+	if a.kafkaClient != nil {
+		if err := a.kafkaClient.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("failed to close kafka client: %w", err))
+		}
+	}
+
+	if len(errs) > 0 {
+		return fmt.Errorf("errors closing app: %w", errs)
 	}
 
 	return nil

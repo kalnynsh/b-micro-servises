@@ -14,6 +14,10 @@ type Config struct {
 	Port        string `env:"HTTP_PORT" required:"true" default:"50051"`
 	LogLevel    string `env:"LOG_LEVEL" required:"true" default:"info"`
 	DbDsn       string `env:"DB_DSN" json:"db_dsn" required:"true"`
+
+	KafkaBrokers []string `env:"KAFKA_BROKER_HOST" envSeparator:"," json:"kafka_brokers" required:"true"`
+	KafkaGroupID string `env:"KAFKA_CONSUMER_GROUP" json:"kafka_consumer_group" required:"true"`
+	KafkaTransactionTopic string `env:"KAFKA_TRANSACTION_TOPIC" json:"kafka_transaction_topic" required:"true"`
 }
 
 func Load() (*Config, error) {

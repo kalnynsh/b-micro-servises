@@ -29,7 +29,7 @@ func New(
 }
 
 type AccountService interface {
-	CreateUser(ctx context.Context, user model.CreateUser) error
+	CreateUser(ctx context.Context, user model.CreateUser) (model.User, error)
 	UpdateUser(ctx context.Context, userID uint64, user model.UpdateUser) error
 	DeleteUser(ctx context.Context, userId uint64) error
 
@@ -48,15 +48,19 @@ type AccountService interface {
 
 func (s *Server) CreateUser(
 	ctx context.Context,
-	req *accountpb.CreateUser,
-) (*emptypb.Empty, error) {
-	user := mapper.PbToUserCreate(req.GetUser())
+	req *accountpb.CreateUserRequest,
+) (*accountpb.CreateUserResponse, error) {
+	newUser := mapper.PbToUserCreate(req.GetUser())
 
-	if err := s.accountService.CreateUser(ctx, user); err != nil {
+	user, err := s.accountService.CreateUser(ctx, newUser)
+
+	if err != nil {
 		return nil, err
 	}
 
-	return &emptypb.Empty{}, nil
+	return &accountpb.CreateUserResponse{
+		User: mapper.UserToPb(user),
+	}, nil
 }
 
 func (s *Server) UpdateUser(

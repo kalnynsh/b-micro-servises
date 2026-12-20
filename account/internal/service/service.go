@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"time"
+	"strconv"
 
 	"account/internal/model"
+	"account/internal/repository/mapper"
 
 	"github.com/rs/zerolog"
 )
@@ -13,20 +15,39 @@ import (
 type AccountService struct {
 	repo   Repository
 	logger *zerolog.Logger
+
+	kafkaPublisher KafkaPublisher
 }
 
 func New(
 	repo Repository,
+	kafkaPublisher KafkaPublisher,
 	logger *zerolog.Logger,
 ) *AccountService {
 	return &AccountService{
-		repo:   repo,
-		logger: logger,
+		repo:           repo,
+		kafkaPublisher: kafkaPublisher,
+		logger:         logger,
 	}
 }
 
+type TransactionRequest struct {
+	RequestType string `json:"request_type"`
+	UserID      uint64 `json:"user_id"`
+	Amount      int64  `json:"amount"`
+	OperationID uint64 `json:"operation_id"`
+	RecipientID uint64 `json:"recipient_id"`
+}
+
+type TransactionResponse struct {
+	RequestType string                 `json:"request_type"`
+	UserID      uint64                 `json:"user_id"`
+	OperationID uint64                 `json:"operation_id"`
+	Result      map[string]interface{} `json:"result"`
+}
+
 type Repository interface {
-	CreateUser(context.Context, model.User) error
+	CreateUser(context.Context, model.User) (model.User, error)
 	GetUser(context.Context, uint64) (model.User, error)
 	GetUsers(context.Context, int, int) ([]model.User, error)
 	DeleteUser(context.Context, uint64) error
@@ -43,21 +64,21 @@ type Repository interface {
 	TransferBalance(context.Context, uint64, uint64, float32) error
 }
 
+type KafkaPublisher interface {
+	Publish(
+		ctx context.Context,
+		topic string,
+		key string,
+		data interface{},
+	) error
+}
+
 func (s *AccountService) CreateUser(
 	ctx context.Context,
 	newUser model.CreateUser,
-) error {
-	user := model.User{
-		Login:      newUser.Login,
-		Email:      newUser.Email,
-		Phone:      newUser.Phone,
-		FirstName:  newUser.FirstName,
-		LastName:   newUser.LastName,
-		MiddleName: newUser.MiddleName,
-		Age:        newUser.Age,
-		CreatedAt:  time.Now(),
-		UpdatedAt:  time.Now(),
-	}
+) (model.User, error) {
+	repoUser := mapper.CreateUserToRepoUser(newUser)
+	user := mapper.RepoUserToUser(repoUser)
 
 	return s.repo.CreateUser(ctx, user)
 }
@@ -224,14 +245,14 @@ func (s *AccountService) Transfer(
 	amount int64,
 ) (model.GetBalanceResponse, model.GetBalanceResponse, error) {
 	if amount <= 0 {
-		return model.GetBalanceResponse{}, 
-			model.GetBalanceResponse{}, 
+		return model.GetBalanceResponse{},
+			model.GetBalanceResponse{},
 			fmt.Errorf("amount must be positive value")
 	}
 
 	if fromUserID == toUserID {
-		return model.GetBalanceResponse{}, 
-			model.GetBalanceResponse{}, 
+		return model.GetBalanceResponse{},
+			model.GetBalanceResponse{},
 			fmt.Errorf("cannot transfer to the same user")
 	}
 
@@ -287,3 +308,67 @@ func (s *AccountService) Transfer(
 	return fromUserBalance, toUserBalance, nil
 }
 
+func (s *AccountService) HandleTransaction(
+	ctx context.Context,
+	topic string,
+	key string,
+	data []byte,
+) error {
+	s.logger.Info().
+		Msg("handling transaction request")
+
+	var transactionRequest TransactionRequest
+	var err error
+
+	if err = json.Unmarshal(data, &transactionRequest); err != nil {
+		return fmt.Errorf("failed to unmarshal account response: %w", err)
+	}
+
+	transactionResponse := map[string]interface{}{
+		"request_type": transactionRequest.RequestType,
+		"user_id":      transactionRequest.UserID,
+		"operation_id": transactionRequest.OperationID,
+		"result":       false,
+	}
+
+	switch transactionRequest.RequestType {
+	case "withdraw":
+		_, err = s.Withdraw(ctx, transactionRequest.UserID, transactionRequest.Amount)
+	case "deposit":
+		_, err = s.Deposit(ctx, transactionRequest.UserID, transactionRequest.Amount)
+	case "transfer":
+		_, _, err = s.Transfer(
+			ctx,
+			transactionRequest.UserID,
+			transactionRequest.RecipientID,
+			transactionRequest.Amount,
+		)
+	default:
+		err = fmt.Errorf("unknown request type: %s", transactionRequest.RequestType)
+	}
+
+	if err != nil {
+		s.logger.Err(err).
+			Uint64("userID", transactionRequest.UserID).
+			Uint64("operationID", transactionRequest.OperationID).
+			Msg("failed to handle transaction request")
+
+		s.kafkaPublisher.Publish(
+			ctx,
+			"transaction_response",
+			strconv.FormatUint(transactionRequest.UserID, 10),
+			transactionResponse,
+		)
+	}
+
+	transactionResponse["result"] = true
+
+	s.kafkaPublisher.Publish(
+		ctx,
+		"transaction_response",
+		strconv.FormatUint(transactionRequest.UserID, 10),
+		transactionResponse,
+	)
+
+	return nil
+}
