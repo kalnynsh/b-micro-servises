@@ -8,6 +8,7 @@ import (
 
 	pagination "github.com/kalnynsh/ms_contracts/pagination/go"
 	transactionPb "github.com/kalnynsh/ms_contracts/transaction/go"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Service struct {
@@ -114,11 +115,11 @@ func (s *Service) GetTransactions(
 	}
 
 	if filters.DateFrom != nil {
-		request.DateFrom = filters.DateFrom
+		request.DateFrom = timestamppb.New(*filters.DateFrom)
 	}
 
 	if filters.DateTo != nil {
-		request.DateTo = filters.DateTo
+		request.DateTo = timestamppb.New(*filters.DateTo)
 	}
 
 	transactions, err := s.client.GetTransactions(ctx, request)
